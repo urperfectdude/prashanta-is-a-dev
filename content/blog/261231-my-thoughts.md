@@ -1,5 +1,5 @@
 ---
-title: "Things I Observed From My First Proper Relationship"
+title: "Things People Miss in a Relationship"
 date: "2026-12-31"
 description: "I have been thinking about how men and women behave, and I can see some of it in my own relationship. Mostly it is about things that look small to one person and feel big to the other."
 tags: ["relationships", "journal", "people", "mindset"]
