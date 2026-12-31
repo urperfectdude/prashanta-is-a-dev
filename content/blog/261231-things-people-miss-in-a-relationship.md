@@ -142,3 +142,5 @@ Not every woman is the same, and not every man is the same. I may be wrong about
 I want to listen more when something matters to her. I want to say no when I mean no. I want to tell her what I need. And I want to give proper time to my career.
 
 The biggest thing is still this. She loves me, and I don't feel the same right now. I need to be honest about that, with her and with myself.
+
+![A bunch of yellow flowers held in one hand at night](/blog/yellow-flowers.png)
