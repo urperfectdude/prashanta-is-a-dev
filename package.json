@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "audio": "uv run --no-project --python 3.12 --with-requirements scripts/requirements-audio.txt scripts/generate-audio.py"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",

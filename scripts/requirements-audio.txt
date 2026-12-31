@@ -1,0 +1,12 @@
+# scripts/generate-audio.py, Python 3.12. Also needs ffmpeg.
+markdown-it-py==4.4.0
+PyYAML==6.0.5
+kokoro==0.9.4
+misaki==0.9.4
+# spacy-curated-transformers crashes on import with torch 2.16.
+torch==2.8.0
+numpy==2.6.0
+transformers==5.27.1
+huggingface_hub==2.9.0
+spacy==3.8.21
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

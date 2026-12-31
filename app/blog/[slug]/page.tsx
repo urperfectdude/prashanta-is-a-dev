@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { getAllPosts, getPostData } from '@/lib/posts'
+import { getPostAudio } from '@/lib/post-audio'
+import { PostAudioPlayer } from '@/components/post-audio-player'
 import Markdown from 'react-markdown'
 import { notFound } from 'next/navigation'
 import rehypeRaw from 'rehype-raw'
@@ -20,6 +22,8 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
   if (!post) {
     notFound()
   }
+
+  const audio = getPostAudio(post.slug)
 
   return (
     <main className="pt-0 pb-6 md:pt-0 md:pb-8 animate-in fade-in duration-500">
@@ -42,6 +46,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
             ))}
           </div>
         )}
+        {audio && <PostAudioPlayer key={audio.src} src={audio.src} duration={audio.duration} />}
         <Markdown rehypePlugins={[rehypeRaw]}>{post.content}</Markdown>
       </article>
     </main>

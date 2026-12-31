@@ -20,6 +20,10 @@
 # production
 /build
 
+# generated post audio
+/public/audio/
+/.audio/
+
 # misc
 .DS_Store
 *.pem

@@ -28,9 +28,16 @@ jobs:
   # Build job
   build:
     runs-on: ubuntu-latest
+    # Replaces the workflow permissions for this job. contents: write is for the blog-audio release.
+    permissions:
+      contents: write
+      pages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Later steps run third-party packages, which should not find the token in .git/config.
+          persist-credentials: false
       - name: Detect package manager
         id: detect-package-manager
         run: |
@@ -67,6 +74,94 @@ jobs:
             ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock') }}-
       - name: Install dependencies
         run: ${{ steps.detect-package-manager.outputs.manager }} ${{ steps.detect-package-manager.outputs.command }}
+
+      # Post audio. Every step may fail without blocking the deploy: a post without audio has no player.
+      - name: Setup Python
+        id: python
+        continue-on-error: true
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: List the audio the posts need
+        id: audio-list
+        if: steps.python.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pip install --quiet --constraint scripts/requirements-audio.txt markdown-it-py PyYAML
+          expected="$RUNNER_TEMP/blog-audio.txt"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+          if python scripts/generate-audio.py --expected > "$expected"; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download existing audio
+        id: audio-pull
+        if: steps.audio-list.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/blog-audio-release.sh pull "${{ steps.audio-list.outputs.expected }}"
+      # Runs before the slow generation step, so audio of removed text does not stay public meanwhile.
+      - name: Delete old audio
+        if: steps.audio-pull.outcome == 'success' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/blog-audio-release.sh push "${{ steps.audio-list.outputs.expected }}" "${{ steps.audio-list.outputs.complete }}"
+      - name: Count missing audio
+        id: audio-missing
+        if: steps.audio-pull.outcome == 'success'
+        continue-on-error: true
+        run: |
+          missing=0
+          while read -r name; do
+            if [ -n "$name" ] && [ ! -s "public/audio/$name" ]; then missing=$((missing + 1)); fi
+          done < "${{ steps.audio-list.outputs.expected }}"
+          echo "$missing audio files to generate"
+          echo "count=$missing" >> "$GITHUB_OUTPUT"
+      - name: Cache voice model and Python packages
+        if: steps.audio-missing.outcome == 'success' && steps.audio-missing.outputs.count != '0'
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+          key: ${{ runner.os }}-blog-audio-${{ hashFiles('scripts/requirements-audio.txt') }}
+      - name: Install voice model packages
+        id: audio-install
+        if: steps.audio-missing.outcome == 'success' && steps.audio-missing.outputs.count != '0'
+        continue-on-error: true
+        timeout-minutes: 15
+        # The extra index has the CPU-only torch build, which pip prefers over the CUDA one.
+        run: |
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          pip install --quiet --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/requirements-audio.txt
+      - name: Generate missing audio
+        if: steps.audio-install.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 60
+        run: python scripts/generate-audio.py --budget-minutes 45
+      - name: Upload new audio and delete old audio
+        if: steps.audio-pull.outcome == 'success' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/blog-audio-release.sh push "${{ steps.audio-list.outputs.expected }}" "${{ steps.audio-list.outputs.complete }}"
+      - name: Match audio to posts
+        if: steps.audio-list.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python scripts/generate-audio.py --manifest-only
+
       - name: Build with Next.js
         env:
           NEXT_PUBLIC_TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
